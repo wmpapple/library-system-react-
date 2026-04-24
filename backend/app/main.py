@@ -22,7 +22,7 @@ logging.basicConfig(level=logging.DEBUG)
 
 
 from . import crud, models, schemas
-from .database import init_databases, SessionFactories
+from .database import init_databases, SessionFactories, wait_for_databases
 from .dependencies import get_current_user, ensure_admin, get_db_dependency, get_db_key_dependency
 from .config import (
     OVERDUE_RESERVATION_CHECK_INTERVAL_KEY,
@@ -88,6 +88,7 @@ async def run_system_maintenance_tasks():
 
 @app.on_event("startup")
 def on_startup() -> None:
+    wait_for_databases()
     init_databases()
     asyncio.create_task(run_system_maintenance_tasks()) # Start the background task
 

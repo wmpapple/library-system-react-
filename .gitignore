@@ -6,3 +6,7 @@ __pycache__/
 .venv/
 logs/*.log
 node_modules/
+frontend/node_modules/
+frontend/dist/
+frontend/*node_cache*/
+frontend/“Node.js安装目录*/

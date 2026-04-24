@@ -2,11 +2,12 @@
 from __future__ import annotations
 
 import os
+import time
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Dict, Iterator
 
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session, declarative_base, sessionmaker
 
@@ -112,6 +113,35 @@ def init_databases() -> None:
             print(f" -> 失败: {name} 初始化错误! 请检查连接字符串或数据库是否已手动创建。")
             print(f"    错误详情: {e}")
     print("--- 数据库初始化完成 ---")
+
+
+def wait_for_databases(max_attempts: int = 20, delay_seconds: int = 3) -> None:
+    """Wait until all configured databases accept connections."""
+    print("--- Waiting for database connections ---")
+    failures: Dict[str, str] = {}
+
+    for name, engine in ENGINES.items():
+        last_error = ""
+        for attempt in range(1, max_attempts + 1):
+            try:
+                with engine.connect() as connection:
+                    connection.execute(text("SELECT 1"))
+                print(f" -> Ready: {name} (attempt {attempt}/{max_attempts})")
+                last_error = ""
+                break
+            except Exception as exc:  # pragma: no cover - startup safety
+                last_error = str(exc)
+                print(f" -> Waiting: {name} (attempt {attempt}/{max_attempts}) failed: {last_error}")
+                time.sleep(delay_seconds)
+
+        if last_error:
+            failures[name] = last_error
+
+    if failures:
+        failure_text = "; ".join(f"{name}: {error}" for name, error in failures.items())
+        raise RuntimeError(f"Databases not ready after retries: {failure_text}")
+
+    print("--- All databases are reachable ---")
 
 
 @contextmanager
